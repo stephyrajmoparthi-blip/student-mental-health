@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Mental Health — Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{--bg:#f8fafc;--card:#ffffff;--accent:#6366f1;--muted:#6b7280;--success:#10b981;--danger:#ef4444}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:#0b1220}
+    .wrap{max-width:1100px;margin:28px auto;padding:18px}
+    header{display:flex;align-items:center;gap:12px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+    h1{margin:0;font-size:20px}
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:18px;margin-top:18px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(12,18,24,0.06)}
+    label{font-weight:600;font-size:13px}
+    input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8}
+    .mood-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+    .mood-btn{padding:10px;border-radius:8px;border:1px solid #eef2f7;cursor:pointer;text-align:center;background:white}
+    .mood-btn.active{outline:3px solid rgba(99,102,241,0.18);transform:translateY(-3px)}
+    .small{font-size:13px;color:var(--muted)}
+    .chart-wrap{height:240px}
+    .log{max-height:220px;overflow:auto;margin-top:8px}
+    .log-item{padding:10px;border-radius:8px;border:1px solid #f1f5f9;margin-bottom:8px}
+    .pill{display:inline-block;padding:8px;border-radius:999px;border:1px solid #eef2f7;margin:4px}
+    button.primary{background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid #eef2f7;padding:8px 12px;border-radius:8px}
+    .alert{padding:10px;border-radius:8px;margin-top:8px}
+    .alert.warn{background:#fff7ed;border:1px solid #fde3b7;color:#92400e}
+    .alert.danger{background:#fff1f2;border:1px solid #fecaca;color:#991b1b}
+    .alert.info{background:#eef2ff;border:1px solid #dbeafe;color:#1e3a8a}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo" aria-hidden>MH</div>
+      <div>
+        <h1>Student Mental Health — Demo</h1>
+        <div style="font-size:13px;color:var(--muted)">Daily check-ins • Sentiment analysis • Recommendations • Trend dashboards</div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button id="btn-export" class="ghost">Export Data</button>
+        <button id="btn-reset" class="ghost">Reset</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <aside class="card">
+        <div>
+          <label for="mood-entry">How are you feeling today?</label>
+          <div id="mood-entry" class="mood-grid" role="radiogroup" aria-label="Mood choices">
+            <button class="mood-btn" data-val="1" aria-checked="false">😞<div class="small">Very low</div></button>
+            <button class="mood-btn" data-val="2" aria-checked="false">☹️<div class="small">Low</div></button>
+            <button class="mood-btn" data-val="3" aria-checked="false">😐<div class="small">Neutral</div></button>
+            <button class="mood-btn" data-val="4" aria-checked="false">🙂<div class="small">Good</div></button>
+            <button class="mood-btn" data-val="5" aria-checked="false">😄<div class="small">Great</div></button>
+          </div>
+
+          <label for="entry-text" style="margin-top:12px">Optional: write a short note</label>
+          <textarea id="entry-text" rows="4" placeholder="Describe how your day went or what you're feeling..."></textarea>
+
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+            <button id="submit" class="primary">Submit Check-in</button>
+            <button id="btn-history" class="ghost">View History</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f7">
+        <div>
+          <strong>Privacy & Security (demo)</strong>
+          <div class="small" style="margin-top:6px;color:var(--muted)">This demo stores encrypted data locally. Production must use TLS, server-side storage with access control, consent flows, retention policy, and compliance (FERPA/GDPR).</div>
+          <div style="display:flex;gap:8px;margin-top:8px"><button id="btn-delete" class="ghost">Delete Local Data</button></div>
+        </div>
+      </aside>
+
+      <main>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <strong>Wellness Dashboard</strong>
+              <div class="small">Trends, sentiment, alerts, and recommendations</div>
+            </div>
+            <div class="small">Mode: <span id="mode">Local Demo</span></div>
+          </div>
+
+          <div style="margin-top:12px" class="chart-wrap">
+            <canvas id="moodChart" aria-label="Mood trend chart" role="img"></canvas>
+          </div>
+
+          <div style="display:flex;gap:12px;margin-top:12px;align-items:flex-start">
+            <div style="flex:1">
+              <strong>Recent Check-ins</strong>
+              <div class="log" id="log"></div>
+            </div>
+            <div style="width:320px">
+              <strong>Insights & Recommendations</strong>
+              <div id="insights" style="margin-top:8px" class="small">No insights yet. Submit check-ins to receive personalized recommendations.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <strong>Early Intervention Alerts</strong>
+          <div id="alerts" style="margin-top:8px"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    /*
+      Demo implementation notes:
+      - Client-only demo with encrypted local storage (Web Crypto). For production, all sensitive processing must be server-side.
+      - Sentiment: simple lexicon-based scoring to demonstrate automated analysis; replace with validated models/ML services in production.
+      - Early intervention: heuristic detection of sustained decline; requires human-in-the-loop policies and escalation.
+    */
+
+    // Storage keys
+    const META = 'mh_demo_meta_v1';
+    const DATA = 'mh_demo_data_v1';
+
+    // Web Crypto helpers (AES-GCM with PBKDF2) - demo only
+    async function deriveKey(pass){
+      const enc = new TextEncoder();
+      const salt = enc.encode('mh-salt-v1');
+      const base = await crypto.subtle.importKey('raw', enc.encode(pass), {name:'PBKDF2'}, false, ['deriveKey']);
+      return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:200000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    }
+    async function encrypt(obj, pass){
+      const key = await deriveKey(pass);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+      localStorage.setItem(DATA, JSON.stringify({iv:Array.from(iv), ct:Array.from(new Uint8Array(ct))}));
+      localStorage.setItem(META, JSON.stringify({updated:Date.now()}));
+    }
+    async function decrypt(pass){
+      const raw = localStorage.getItem(DATA); if(!raw) return null;
+      try{ const {iv, ct} = JSON.parse(raw); const key = await deriveKey(pass); const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:new Uint8Array(iv)}, key, new Uint8Array(ct).buffer); return JSON.parse(new TextDecoder().decode(pt)); }catch(e){console.warn('decrypt failed', e); return null; }
+    }
+
+    // Demo sentiment lexicon
+    const POS = ['good','great','happy','calm','relieved','better','ok','okay','confident','satisfied','hopeful'];
+    const NEG = ['sad','depressed','anxious','anxiety','stressed','angry','upset','lonely','tired','overwhelmed','panic','panic attack','worried'];
+    function sentimentScore(text){ if(!text) return 0; const t = text.toLowerCase(); let s=0; POS.forEach(w=>{ if(t.includes(w)) s+=1; }); NEG.forEach(w=>{ if(t.includes(w)) s-=1; }); return Math.max(-5, Math.min(5, s)); }
+
+    // Heuristic recommendation engine
+    function recommendationsFromData(entries){
+      if(!entries || entries.length===0) return ['No data yet — submit check-ins to get personalized recommendations.'];
+      const last7 = entries.slice(-7);
+      const avgMood = Math.round(last7.reduce((s,e)=>s+e.mood,0)/last7.length);
+      const notes = last7.map(e=>e.note||'');
+      const recs=[];
+      if(avgMood <=2) recs.push('Your recent mood trend suggests low wellbeing. Consider contacting a counselor or trusted person, and try a short grounding exercise.');
+      else if(avgMood <=3) recs.push('Moderate trend — incorporate daily micro-breaks, consistent sleep, and brief breathing exercises.');
+      else recs.push('You are showing positive trend. Keep continuing your routines that support wellbeing.');
+      if(notes.some(n=>/panic|panic attack|suicid|harm|self-harm|unable to sleep/.test(n.toLowerCase()))) recs.push('Your notes include strong distress signals. Please consider reaching out to emergency services or institutional support.');
+      return recs;
+    }
+
+    // Early intervention detection: if average mood drops by >=2 over last N entries
+    function detectEarlyIntervention(entries){
+      if(entries.length < 6) return null; // need history
+      const recent = entries.slice(-6);
+      const first3 = recent.slice(0,3); const last3 = recent.slice(3);
+      const avgFirst = first3.reduce((s,e)=>s+e.mood,0)/3; const avgLast = last3.reduce((s,e)=>s+e.mood,0)/3;
+      if((avgFirst - avgLast) >= 1.5) return {type:'decline', message:'Significant decline detected in recent check-ins — consider early outreach.'};
+      // detect sustained low mood
+      const avgAll = recent.reduce((s,e)=>s+e.mood,0)/recent.length;
+      if(avgAll <= 2) return {type:'sustained-low', message:'Sustained low mood over several days detected — consider support options.'};
+      return null;
+    }
+
+    // UI wiring
+    const moodBtns = document.querySelectorAll('.mood-btn'); let selectedMood = null;
+    moodBtns.forEach(b=>{ b.addEventListener('click', ()=>{ moodBtns.forEach(x=>{x.classList.remove('active'); x.setAttribute('aria-checked','false')}); b.classList.add('active'); b.setAttribute('aria-checked','true'); selectedMood = parseInt(b.dataset.val,10); }); });
+
+    document.getElementById('submit').addEventListener('click', async ()=>{
+      const note = document.getElementById('entry-text').value.trim(); if(!selectedMood && !note){ alert('Please select a mood or enter a short note.'); return }
+      const entry = {id:crypto.randomUUID(), mood:selectedMood||3, note, sentiment: sentimentScore(note), createdAt: new Date().toISOString()};
+      const data = await decrypt('demo-pass') || {entries:[]}; data.entries.push(entry); await encrypt(data, 'demo-pass'); document.getElementById('entry-text').value=''; moodBtns.forEach(x=>{x.classList.remove('active');x.setAttribute('aria-checked','false')}); selectedMood=null; refreshUI();
+    });
+
+    // Chart
+    let moodChart;
+    function buildChart(labels, data){ const ctx = document.getElementById('moodChart').getContext('2d'); if(moodChart) moodChart.destroy(); moodChart = new Chart(ctx, {type:'line', data:{labels, datasets:[{label:'Mood (1-5)', data, fill:true, tension:0.3}]}, options:{scales:{y:{min:1,max:5,ticks:{stepSize:1}}}} }); }
+
+    async function refreshUI(){ const data = await decrypt('demo-pass') || {entries:[]}; const entries = data.entries || [];
+      // sort
+      entries.sort((a,b)=> new Date(a.createdAt) - new Date(b.createdAt));
+      const labels = entries.map(e=> new Date(e.createdAt).toLocaleDateString());
+      const values = entries.map(e=> e.mood);
+      buildChart(labels.length?labels:['No data'], values.length?values:[3]);
+      // render logs
+      const log = document.getElementById('log'); log.innerHTML=''; entries.slice().reverse().slice(0,12).forEach(e=>{ const d = document.createElement('div'); d.className='log-item'; d.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>Mood ${e.mood}</strong><div class=\"small\">${new Date(e.createdAt).toLocaleString()}</div></div><div class=\"small\">Sentiment: ${e.sentiment}</div></div><div style=\"margin-top:8px\">${escapeHtml(e.note)}</div>`; log.appendChild(d); });
+      // insights
+      const recs = recommendationsFromData(entries);
+      document.getElementById('insights').innerHTML = recs.map(r=>`<div style="margin-bottom:6px">• ${escapeHtml(r)}</div>`).join('');
+      // alerts
+      const alertBox = document.getElementById('alerts'); alertBox.innerHTML=''; const alertObj = detectEarlyIntervention(entries);
+      if(alertObj){ const el = document.createElement('div'); el.className = 'alert warn'; el.innerHTML = `<strong>Alert:</strong> ${escapeHtml(alertObj.message)} <div class=\"small\" style=\"margin-top:6px\">This is a demo heuristic — production must route alerts to trained staff with consent & escalation policies.</div>`; alertBox.appendChild(el); }
+      // additional high-risk signals
+      const highRisk = entries.some(e=> /suicid|self-harm|harm|kill myself|want to die/.test((e.note||'').toLowerCase()));
+      if(highRisk){ const el = document.createElement('div'); el.className='alert danger'; el.innerHTML='<strong>High-risk signal detected.</strong> If you are in immediate danger, contact emergency services now. Consider reaching out to your institution\'s mental health team.'; alertBox.appendChild(el); }
+    }
+
+    function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // delete local data
+    document.getElementById('btn-delete').addEventListener('click', ()=>{ if(confirm('Delete all local demo data?')){ localStorage.removeItem(DATA); localStorage.removeItem(META); refreshUI(); }});
+    document.getElementById('btn-reset').addEventListener('click', ()=>{ if(confirm('Reset demo data?')){ localStorage.removeItem(DATA); localStorage.removeItem(META); refreshUI(); }});
+    document.getElementById('btn-export').addEventListener('click', async ()=>{ const d = await decrypt('demo-pass') || {entries:[]}; const blob = new Blob([JSON.stringify(d,null,2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='mh_export.json'; a.click(); URL.revokeObjectURL(url); });
+
+    // accessibility: keyboard for mood buttons
+    document.querySelectorAll('.mood-btn').forEach((btn,idx,arr)=>{ btn.tabIndex=0; btn.addEventListener('keydown',(e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); btn.click(); } if(e.key==='ArrowRight'){ arr[(idx+1)%arr.length].focus(); } if(e.key==='ArrowLeft'){ arr[(idx-1+arr.length)%arr.length].focus(); } }); });
+
+    // initialize with empty data
+    (async ()=>{ if(!localStorage.getItem(DATA)) await encrypt({entries:[]}, 'demo-pass'); refreshUI(); })();
+  </script>
+</body>
+</html>
